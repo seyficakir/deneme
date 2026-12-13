@@ -179,7 +179,7 @@
     </div>
     <div class="scroll"><table>
       <thead>
-        <tr><th>Malzeme</th><th>Teorik sarfiyat</th><th>Gerekli (fire dahil)</th><th>Ambalaj</th><th>Adet</th><th>Alınacak</th><th>Artan</th></tr>
+        <tr><th>Malzeme</th><th>Gerekli (fire dahil)</th><th>Ambalaj</th><th>Adet</th><th>Alınacak</th><th>Artan</th></tr>
       </thead>
       <tbody id="tbody"></tbody>
     </table></div>
@@ -323,12 +323,12 @@
     $("resHint").textContent = Number.isFinite(area)
       ? `${fmt(area, 1)} m², ${fmt(ton, 2)} ton (${fmt(ratio, 1)} m²/ton). Fire: astar %${fmt(p.loss, 0)}, son kat %${fmt(t.loss, 0)}. Kova sayısı yuvarlama toleransına göre hesaplanmıştır.` : "";
 
-    const row = (name, theo, need, size, n) => `<tr><td>${name}</td><td>${fmt(theo)} L</td><td>${fmt(need)} L</td>
+    const row = (name, need, size, n) => `<tr><td>${name}</td><td>${fmt(need)} L</td>
       <td>${fmt(size)} L</td><td>${Number.isFinite(n) ? n : "–"}</td><td>${fmt(n * size)} L</td><td>${rest(n * size - need)}</td></tr>`;
     $("tbody").innerHTML =
-      row("Astar", p.theo, p.need, p.bucket, p.n) +
-      row("Son kat", t.theo, t.need, t.bucket, t.n) +
-      `<tr><td>Tiner <small>(inceltme ${fmt(thinMix)} L + temizlik ${fmt(thinClean)} L)</small></td><td>–</td><td>${fmt(thinNeed)} L</td>
+      row("Astar", p.need, p.bucket, p.n) +
+      row("Son kat", t.need, t.bucket, t.n) +
+      `<tr><td>Tiner <small>(inceltme ${fmt(thinMix)} L + temizlik ${fmt(thinClean)} L)</small></td><td>${fmt(thinNeed)} L</td>
        <td>${fmt(tb)} L</td><td>${Number.isFinite(tn) ? tn : "–"}</td><td>${fmt(tn * tb)} L</td><td>${rest(tn * tb - thinNeed)}</td></tr>`;
 
     save();
@@ -370,7 +370,7 @@
 
   $("copy").onclick = async () => {
     const btn = $("copy"), rows = [...document.querySelectorAll("#tbody tr")].map(tr =>
-      [...tr.cells].map(c => c.innerText.trim()).filter((_, i) => i !== 1).join(" | "));
+      [...tr.cells].map(c => c.innerText.trim()).join(" | "));
     const text = "Çelik boya hesabı — " + $("resHint").textContent + "\nMalzeme | Gerekli | Ambalaj | Adet | Alınacak | Artan\n" + rows.join("\n");
     try { await navigator.clipboard.writeText(text); btn.textContent = "Kopyalandı ✓"; }
     catch (e) { btn.textContent = "Kopyalanamadı"; }
