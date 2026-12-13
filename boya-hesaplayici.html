@@ -4,6 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Çelik Boya Hesaplayıcı</title>
+<meta name="claude:search" content="Çelik yapılar için boya sarfiyat hesaplayıcısı. Yüzey alanı veya tonaj girilir; astar, son kat ve tiner için fire dahil litre ve kova sayısı hesaplanır. Kuru film kalınlığı, katı madde hacmi ve uygulama yöntemine göre çalışır. Türkçe boya metraj aracı.">
 <style>
   :root {
     --bg: #f4f5f7; --card: #fff; --ink: #1d2330; --muted: #5d6677; --line: #dde1e8;
@@ -171,7 +172,7 @@
     </table>
     <div class="warn" id="warn"></div>
     <div class="actions">
-      <button type="button" class="primary" onclick="window.print()">Yazdır / PDF</button>
+      <button type="button" class="primary" id="copy">Sonucu kopyala</button>
       <button type="button" id="reset">Varsayılanlara dön</button>
     </div>
   </section>
@@ -328,6 +329,15 @@
     fields.forEach(f => $(f).value = defaults[f]);
     $("method").value = "30"; $("ratioPreset").value = "25";
     setMode("area");
+  };
+
+  $("copy").onclick = async () => {
+    const btn = $("copy"), rows = [...document.querySelectorAll("#tbody tr")].map(tr =>
+      [...tr.cells].map(c => c.innerText.trim()).filter((_, i) => i !== 1).join(" | "));
+    const text = "Çelik boya hesabı — " + $("resHint").textContent + "\nMalzeme | Gerekli | Ambalaj | Adet | Alınacak | Artan\n" + rows.join("\n");
+    try { await navigator.clipboard.writeText(text); btn.textContent = "Kopyalandı ✓"; }
+    catch (e) { btn.textContent = "Kopyalanamadı"; }
+    setTimeout(() => btn.textContent = "Sonucu kopyala", 1800);
   };
 
   load();
