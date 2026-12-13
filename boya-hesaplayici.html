@@ -310,7 +310,7 @@
 
   function save() {
     try {
-      const data = { mode, method: $("method").value, preset: $("ratioPreset").value };
+      const data = { v: 2, mode, method: $("method").value, preset: $("ratioPreset").value };
       fields.forEach(f => data[f] = $(f).value);
       localStorage.setItem(STORE, JSON.stringify(data));
     } catch (e) {}
@@ -319,6 +319,8 @@
     try {
       const data = JSON.parse(localStorage.getItem(STORE) || "null");
       if (!data) return;
+      // Eski kayıtlarda tolerans varsayılanı %5 idi; yeni varsayılan %20.
+      if (!data.v && data.tol === "5") data.tol = "20";
       fields.forEach(f => { if (data[f] != null) $(f).value = data[f]; });
       if (data.method != null) $("method").value = data.method;
       if (data.preset != null) $("ratioPreset").value = data.preset;
