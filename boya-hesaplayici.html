@@ -50,6 +50,7 @@
   details summary { cursor: pointer; font-weight: 600; }
   details li { margin-bottom: 6px; }
   code { background: var(--bg); padding: 1px 5px; border-radius: 4px; }
+  .short { color: #b45309; font-weight: 600; }
   .warn { color: #b91c1c; font-size: .88rem; margin-top: 8px; }
   @media print {
     header { background: none; color: #000; padding: 0 0 10px; } header p { color: #333; }
@@ -152,6 +153,9 @@
       <input id="clean" inputmode="decimal" value="5">
       <label for="thinBucket">Tiner ambalajı <small>(L)</small></label>
       <input id="thinBucket" inputmode="decimal" value="15">
+      <label for="tol">Üste yuvarlama toleransı <small>(kova hacminin %’si)</small></label>
+      <input id="tol" inputmode="decimal" value="5">
+      <p class="hint" style="margin:6px 0 0">Son kovadaki aşım bu oranın altında kalırsa fazladan kova eklenmez. Örneğin 20 L kovada %5 → 1 L’ye kadar aşımda kova eklenmez. Her zaman yukarı yuvarlamak için 0 yazın.</p>
     </section>
   </div>
 
@@ -187,7 +191,7 @@
       <li><strong>Teorik sarfiyat:</strong> <code>Alan × Kat sayısı ÷ Yayılma oranı</code>.</li>
       <li><strong>Gerekli boya (fire dahil):</strong> <code>Teorik sarfiyat ÷ (1 − Fire %)</code>.
         Fire; tabanca sisi, rüzgâr, profil kenarları, kova dibinde kalan boya ve yüzey pürüzlülüğünü kapsar.</li>
-      <li><strong>Kova sayısı:</strong> gerekli litre ambalaj hacmine bölünür ve <em>yukarı yuvarlanır</em>. “Artan” sütunu, alınan ambalajlardan geriye kalacak tahmini miktardır.</li>
+      <li><strong>Kova sayısı:</strong> gerekli litre ambalaj hacmine bölünür ve <em>yukarı yuvarlanır</em>. Ancak tam kovaların üzerindeki aşım, <em>yuvarlama toleransı</em> (kova hacminin %’si) kadar ya da daha azsa yeni kova eklenmez; bu durumda “Artan” sütununda eksik kalan miktar turuncu renkle “eksik” olarak gösterilir. Bu küçük fark genellikle fire payından karşılanır. Boya hiç tam kovaya ulaşmasa bile en az 1 kova sayılır.</li>
       <li><strong>Tiner:</strong> <code>(Astar litresi × astar tiner %) + (Son kat litresi × son kat tiner %) + (Toplam boya × temizlik payı %)</code>.</li>
     </ol>
     <p><strong>Pratik notlar</strong></p>
@@ -205,7 +209,7 @@
 (function () {
   const $ = id => document.getElementById(id);
   const fields = ["area","ton","ratio","pCoats","pDft","pVs","pLoss","pBucket","pThin",
-                  "tCoats","tDft","tVs","tLoss","tBucket","tThin","clean","thinBucket"];
+                  "tCoats","tDft","tVs","tLoss","tBucket","tThin","clean","thinBucket","tol"];
   const defaults = {};
   fields.forEach(f => defaults[f] = $(f).value);
   const STORE = "celikBoyaHesap.v1";
@@ -226,6 +230,16 @@
     return ok ? v : NaN;
   }
 
+  let tol = 0;
+  // Tam kova sayısı; son kovadaki aşım toleransın altındaysa üste yuvarlamaz.
+  function buckets(need, size) {
+    if (!(need > 0)) return 0;
+    const full = Math.floor(need / size + 1e-9);
+    const over = need - full * size;
+    return full === 0 || over > tol / 100 * size + 1e-9 ? full + 1 : full;
+  }
+  const rest = x => x < -0.05 ? `<span class="short">${fmt(-x)} L eksik</span>` : `${fmt(Math.max(x, 0))} L`;
+
   function coat(prefix, area) {
     const coats = read(prefix + "Coats", { allowZero: true });
     const dft = read(prefix + "Dft", { allowZero: false });
@@ -236,7 +250,7 @@
     const spread = vs * 10 / dft;
     const theo = area * coats / spread;
     const need = theo / (1 - loss / 100);
-    const n = need > 0 ? Math.ceil(need / bucket - 1e-9) : 0;
+    const n = buckets(need, bucket);
     return { coats, dft, vs, loss, bucket, thin, spread, theo, need, n, buy: n * bucket };
   }
 
@@ -253,6 +267,7 @@
         : "Lütfen geçerli tonaj ve m²/ton değeri girin.";
     }
 
+    tol = read("tol", { max: 50 });
     const p = coat("p", area), t = coat("t", area);
     $("pNote").textContent = Number.isFinite(p.spread)
       ? `Teorik yayılma: ${fmt(p.spread, 2)} m²/L · Toplam kuru film: ${fmt(p.coats * p.dft, 0)} µm` : "";
@@ -264,14 +279,16 @@
     const thinMix = p.need * p.thin / 100 + t.need * t.thin / 100;
     const thinClean = (p.need + t.need) * clean / 100;
     const thinNeed = thinMix + thinClean;
-    const tn = thinNeed > 0 ? Math.ceil(thinNeed / tb - 1e-9) : 0;
+    const tn = buckets(thinNeed, tb);
 
-    const valid = [area, p.need, t.need, thinNeed, tn, p.n, t.n].every(Number.isFinite);
+    const valid = [area, tol, p.need, t.need, thinNeed, tn, p.n, t.n].every(Number.isFinite);
     $("warn").textContent = valid ? "" : "Kırmızı işaretli alanlarda geçersiz değer var. Sayıları kontrol edin (ondalık için virgül veya nokta kullanabilirsiniz).";
 
     const setCard = (lId, bId, need, n, size, label) => {
       $(lId).innerHTML = Number.isFinite(need) ? `${fmt(need, 1)} <span>L</span>` : "–";
-      $(bId).textContent = Number.isFinite(n) ? `${n} adet × ${fmt(size, 1)} L ${label} = ${fmt(n * size, 1)} L` : "";
+      const gap = need - n * size;
+      $(bId).textContent = Number.isFinite(n) ? `${n} adet × ${fmt(size, 1)} L ${label} = ${fmt(n * size, 1)} L`
+        + (gap > 0.05 ? ` (${fmt(gap, 1)} L eksik, tolerans içinde)` : "") : "";
     };
     setCard("rpL", "rpB", p.need, p.n, p.bucket, "kova");
     setCard("rtL", "rtB", t.need, t.n, t.bucket, "kova");
@@ -281,12 +298,12 @@
       ? `${fmt(area, 1)} m² yüzey için. Litre değerleri fire payı dahildir; kova sayısı yukarı yuvarlanmıştır.` : "";
 
     const row = (name, theo, need, size, n) => `<tr><td>${name}</td><td>${fmt(theo)} L</td><td>${fmt(need)} L</td>
-      <td>${fmt(size)} L</td><td>${Number.isFinite(n) ? n : "–"}</td><td>${fmt(n * size)} L</td><td>${fmt(n * size - need)} L</td></tr>`;
+      <td>${fmt(size)} L</td><td>${Number.isFinite(n) ? n : "–"}</td><td>${fmt(n * size)} L</td><td>${rest(n * size - need)}</td></tr>`;
     $("tbody").innerHTML =
       row("Astar", p.theo, p.need, p.bucket, p.n) +
       row("Son kat", t.theo, t.need, t.bucket, t.n) +
       `<tr><td>Tiner <small>(inceltme ${fmt(thinMix)} L + temizlik ${fmt(thinClean)} L)</small></td><td>–</td><td>${fmt(thinNeed)} L</td>
-       <td>${fmt(tb)} L</td><td>${Number.isFinite(tn) ? tn : "–"}</td><td>${fmt(tn * tb)} L</td><td>${fmt(tn * tb - thinNeed)} L</td></tr>`;
+       <td>${fmt(tb)} L</td><td>${Number.isFinite(tn) ? tn : "–"}</td><td>${fmt(tn * tb)} L</td><td>${rest(tn * tb - thinNeed)}</td></tr>`;
 
     save();
   }
