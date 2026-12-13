@@ -1,0 +1,385 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Çelik Boya Hesaplayıcı</title>
+<meta name="claude:search" content="Çelik yapılar için boya sarfiyat hesaplayıcısı. Yüzey alanı ve tonaj girilir, m²/ton oranına göre fire otomatik seçilir; astar, son kat ve tiner için fire dahil litre ve kova sayısı hesaplanır. Kuru film kalınlığı, katı madde hacmi ve uygulama yöntemine göre çalışır. Türkçe boya metraj aracı.">
+<style>
+  :root {
+    --bg: #f4f5f7; --card: #fff; --ink: #1d2330; --muted: #5d6677; --line: #dde1e8;
+    --accent: #c2410c; --accent-soft: #fff1e8; --primer: #8a3b12; --top: #1f4e8c; --thin: #4b5563;
+  }
+  * { box-sizing: border-box; min-width: 0; }
+  body { overflow-x: clip; }
+  .scroll { overflow-x: auto; }
+  body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--ink); line-height: 1.5; }
+  header { background: #1d2330; color: #fff; padding: 22px 20px; }
+  header h1 { margin: 0; font-size: 1.5rem; }
+  header p { margin: 4px 0 0; color: #c9ced8; font-size: .95rem; }
+  main { max-width: 1100px; margin: 0 auto; padding: 20px; display: grid; gap: 18px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); gap: 18px; }
+  section.card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 18px; }
+  h2 { margin: 0 0 4px; font-size: 1.1rem; display: flex; align-items: center; gap: 8px; }
+  h2 .dot { width: 12px; height: 12px; border-radius: 50%; display: inline-block; }
+  .hint { color: var(--muted); font-size: .85rem; margin: 0 0 12px; }
+  label { display: block; font-size: .88rem; font-weight: 600; margin: 10px 0 4px; }
+  label small { font-weight: 400; color: var(--muted); }
+  input, select { width: 100%; padding: 8px 10px; border: 1px solid var(--line); border-radius: 6px; font: inherit; background: #fff; }
+  input:focus, select:focus { outline: 2px solid var(--accent); outline-offset: -1px; border-color: transparent; }
+  input.err { border-color: #dc2626; background: #fef2f2; }
+  .row { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 10px; align-items: end; }
+  .seg { display: flex; gap: 6px; margin-bottom: 6px; }
+  .seg button { flex: 1; padding: 8px; border: 1px solid var(--line); background: #fff; border-radius: 6px; font: inherit; cursor: pointer; }
+  .seg button.on { background: var(--ink); color: #fff; border-color: var(--ink); }
+  .calc-note { font-size: .85rem; color: var(--muted); margin-top: 8px; background: var(--bg); padding: 8px 10px; border-radius: 6px; }
+  .results { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr)); gap: 14px; }
+  .res { border-radius: 10px; padding: 16px; color: #fff; }
+  .res h3 { margin: 0 0 8px; font-size: 1rem; opacity: .9; }
+  .res .big { font-size: 2rem; font-weight: 700; line-height: 1.1; }
+  .res .big span { font-size: 1rem; font-weight: 500; opacity: .85; }
+  .res .sub { font-size: .88rem; opacity: .9; margin-top: 6px; }
+  .res.primer { background: var(--primer); } .res.top { background: var(--top); } .res.thin { background: var(--thin); }
+  table { width: 100%; border-collapse: collapse; font-size: .92rem; margin-top: 14px; }
+  th, td { padding: 8px 10px; border-bottom: 1px solid var(--line); text-align: right; }
+  th:first-child, td:first-child { text-align: left; }
+  th { background: var(--bg); font-weight: 600; }
+  tfoot td { font-weight: 700; }
+  .actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 14px; }
+  .actions button { padding: 9px 14px; border-radius: 6px; border: 1px solid var(--line); background: #fff; font: inherit; cursor: pointer; }
+  .actions button.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+  details { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 14px 18px; }
+  details summary { cursor: pointer; font-weight: 600; }
+  details li { margin-bottom: 6px; }
+  code { background: var(--bg); padding: 1px 5px; border-radius: 4px; }
+  .short { color: #b45309; font-weight: 600; }
+  .cls { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 18px; margin-top: 14px; }
+  @media (max-width: 760px) { .cls { grid-template-columns: minmax(0,1fr); } }
+  @media (max-width: 480px) { .row { grid-template-columns: minmax(0,1fr); } main { padding: 12px; } }
+  .ratio { align-self: start; background: var(--accent-soft); border-radius: 8px; padding: 14px; }
+  .ratio .big { font-size: 1.8rem; font-weight: 700; color: var(--accent); line-height: 1.1; }
+  .ratio .lbl { font-weight: 600; margin-top: 4px; }
+  .ratio .sm { font-size: .85rem; color: var(--muted); margin-top: 4px; }
+  .lt { margin-top: 0; font-size: .85rem; }
+  .lt td, .lt th { padding: 6px 8px; }
+  .lt tr.on td { background: var(--accent-soft); font-weight: 700; }
+  .lt td.on { outline: 2px solid var(--accent); outline-offset: -2px; }
+  .chk { display: flex; gap: 8px; align-items: center; font-weight: 400; margin-top: 12px; }
+  .chk input { width: auto; }
+  .warn { color: #b91c1c; font-size: .88rem; margin-top: 8px; }
+  @media print {
+    header { background: none; color: #000; padding: 0 0 10px; } header p { color: #333; }
+    .actions, .seg, details { display: none; }
+    .res { color: #000; border: 1px solid #999; background: none !important; }
+    body { background: #fff; } section.card { break-inside: avoid; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>Çelik Yapı Boya Hesaplayıcı</h1>
+  <p>Alanı ve tonajı girin; malzemeye göre fire belirlensin, astar, son kat ve tiner için litre ve kova sayısı çıksın.</p>
+</header>
+
+<main>
+  <!-- PROJE -->
+  <section class="card">
+    <h2>1. Proje Bilgileri</h2>
+    <p class="hint">Boyanacak alanı ve çelik tonajını birlikte girin. Sayfa ton başına düşen alanı (m²/ton) hesaplar, malzemenin ne kadar ince olduğunu buna göre belirler ve fire oranını seçer.</p>
+    <div class="row">
+      <div><label for="area">Boyanacak yüzey alanı <small>(m²)</small></label><input id="area" inputmode="decimal" value="500"></div>
+      <div><label for="ton">Çelik ağırlığı <small>(ton)</small></label><input id="ton" inputmode="decimal" value="20"></div>
+    </div>
+    <div class="row">
+      <div>
+        <label for="method">Uygulama yöntemi</label>
+        <select id="method">
+          <option value="brush">Fırça / rulo</option>
+          <option value="airless" selected>Airless tabanca</option>
+          <option value="air">Havalı (konvansiyonel) tabanca</option>
+        </select>
+      </div>
+      <div>
+        <label class="chk"><input type="checkbox" id="auto" checked> Fireyi otomatik belirle</label>
+      </div>
+    </div>
+    <div class="cls">
+      <div class="ratio">
+        <div class="big" id="ratioOut">–</div>
+        <div class="lbl" id="classOut"></div>
+        <div class="sm" id="lossOut"></div>
+      </div>
+      <div class="scroll">
+        <table class="lt">
+          <thead><tr><th>Malzeme yapısı</th><th>m²/ton</th><th>Fırça</th><th>Airless</th><th>Havalı</th></tr></thead>
+          <tbody id="lossTable"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- KATLAR -->
+  <div class="grid">
+    <section class="card">
+      <h2><span class="dot" style="background:var(--primer)"></span>2. Astar</h2>
+      <p class="hint">Değerleri boyanın teknik bilgi föyünden (TDS) alın.</p>
+      <div class="row">
+        <div><label for="pCoats">Kat sayısı</label><input id="pCoats" inputmode="numeric" value="1"></div>
+        <div><label for="pDft">Kuru film <small>(µm/kat)</small></label><input id="pDft" inputmode="decimal" value="60"></div>
+      </div>
+      <div class="row">
+        <div><label for="pVs">Katı madde hacmi <small>(%)</small></label><input id="pVs" inputmode="decimal" value="55"></div>
+        <div><label for="pLoss">Fire / kayıp <small>(%)</small></label><input id="pLoss" inputmode="decimal" value="30"></div>
+      </div>
+      <div class="row">
+        <div><label for="pBucket">Kova hacmi <small>(L)</small></label><input id="pBucket" inputmode="decimal" value="20"></div>
+        <div><label for="pThin">Tiner oranı <small>(% hacim)</small></label><input id="pThin" inputmode="decimal" value="10"></div>
+      </div>
+      <div class="calc-note" id="pNote"></div>
+    </section>
+
+    <section class="card">
+      <h2><span class="dot" style="background:var(--top)"></span>3. Son Kat</h2>
+      <p class="hint">Değerleri boyanın teknik bilgi föyünden (TDS) alın.</p>
+      <div class="row">
+        <div><label for="tCoats">Kat sayısı</label><input id="tCoats" inputmode="numeric" value="1"></div>
+        <div><label for="tDft">Kuru film <small>(µm/kat)</small></label><input id="tDft" inputmode="decimal" value="50"></div>
+      </div>
+      <div class="row">
+        <div><label for="tVs">Katı madde hacmi <small>(%)</small></label><input id="tVs" inputmode="decimal" value="50"></div>
+        <div><label for="tLoss">Fire / kayıp <small>(%)</small></label><input id="tLoss" inputmode="decimal" value="30"></div>
+      </div>
+      <div class="row">
+        <div><label for="tBucket">Kova hacmi <small>(L)</small></label><input id="tBucket" inputmode="decimal" value="15"></div>
+        <div><label for="tThin">Tiner oranı <small>(% hacim)</small></label><input id="tThin" inputmode="decimal" value="10"></div>
+      </div>
+      <div class="calc-note" id="tNote"></div>
+    </section>
+
+    <section class="card">
+      <h2><span class="dot" style="background:var(--thin)"></span>4. Tiner ve Ambalaj</h2>
+      <label for="clean">Temizlik payı <small>(toplam boyanın %’si kadar tiner)</small></label>
+      <input id="clean" inputmode="decimal" value="5">
+      <label for="thinBucket">Tiner ambalajı <small>(L)</small></label>
+      <input id="thinBucket" inputmode="decimal" value="15">
+      <label for="tol">Üste yuvarlama toleransı <small>(kova hacminin %’si)</small></label>
+      <input id="tol" inputmode="decimal" value="20">
+      <p class="hint" style="margin:6px 0 0">Son kovadaki aşım bu oranın altında kalırsa fazladan kova eklenmez. Örneğin 20 L kovada %20 → 4 L’ye kadar aşımda kova eklenmez. Her zaman yukarı yuvarlamak için 0 yazın.</p>
+    </section>
+  </div>
+
+  <!-- SONUÇ -->
+  <section class="card">
+    <h2>Sonuç</h2>
+    <p class="hint" id="resHint"></p>
+    <div class="results">
+      <div class="res primer"><h3>Astar</h3><div class="big" id="rpL">–</div><div class="sub" id="rpB"></div></div>
+      <div class="res top"><h3>Son Kat</h3><div class="big" id="rtL">–</div><div class="sub" id="rtB"></div></div>
+      <div class="res thin"><h3>Tiner</h3><div class="big" id="rnL">–</div><div class="sub" id="rnB"></div></div>
+    </div>
+    <div class="scroll"><table>
+      <thead>
+        <tr><th>Malzeme</th><th>Gerekli (fire dahil)</th><th>Ambalaj</th><th>Adet</th><th>Alınacak</th><th>Artan</th></tr>
+      </thead>
+      <tbody id="tbody"></tbody>
+    </table></div>
+    <div class="warn" id="warn"></div>
+    <div class="actions">
+      <button type="button" class="primary" id="copy">Sonucu kopyala</button>
+      <button type="button" id="reset">Varsayılanlara dön</button>
+    </div>
+  </section>
+
+  <!-- AÇIKLAMA -->
+  <details open>
+    <summary>Hesaplama nasıl yapılıyor?</summary>
+    <ol>
+      <li><strong>Teorik yayılma oranı</strong> (1 litre boyanın kaç m² kapladığı):
+        <code>Yayılma (m²/L) = Katı madde hacmi (%) × 10 ÷ Kuru film kalınlığı (µm)</code>.
+        Örnek: %55 katı madde, 60 µm → 55 × 10 ÷ 60 = 9,17 m²/L.</li>
+      <li><strong>Teorik sarfiyat:</strong> <code>Alan × Kat sayısı ÷ Yayılma oranı</code>.</li>
+      <li><strong>Gerekli boya (fire dahil):</strong> <code>Teorik sarfiyat ÷ (1 − Fire %)</code>.
+        Fire; tabanca sisi, rüzgâr, profil kenarları, kova dibinde kalan boya ve yüzey pürüzlülüğünü kapsar.</li>
+      <li><strong>Fire oranı nasıl seçiliyor:</strong> <code>Alan ÷ Tonaj = m²/ton</code>. Malzeme inceldikçe ton başına yüzey artar; parçalar daralır, kenar ve boşluk çoğalır, tabancadan çıkan boyanın daha büyük kısmı parçaya değmez. Bu yüzden m²/ton yükseldikçe fire artar. Sınıf ve uygulama yöntemine göre fire yukarıdaki tablodan alınır. Fire kutusuna elle değer yazarsanız otomatik seçim kapanır.</li>
+      <li><strong>Kova sayısı:</strong> gerekli litre ambalaj hacmine bölünür ve <em>yukarı yuvarlanır</em>. Ancak tam kovaların üzerindeki aşım, <em>yuvarlama toleransı</em> (kova hacminin %’si) kadar ya da daha azsa yeni kova eklenmez; bu durumda “Artan” sütununda eksik kalan miktar turuncu renkle “eksik” olarak gösterilir. Bu küçük fark genellikle fire payından karşılanır. Boya hiç tam kovaya ulaşmasa bile en az 1 kova sayılır.</li>
+      <li><strong>Tiner:</strong> <code>(Astar litresi × astar tiner %) + (Son kat litresi × son kat tiner %) + (Toplam boya × temizlik payı %)</code>.</li>
+    </ol>
+    <p><strong>Pratik notlar</strong></p>
+    <ul>
+      <li>Katı madde hacmi ve önerilen film kalınlığı her ürünün teknik föyünde yazar; mümkünse oradaki değerleri kullanın.</li>
+      <li>Çift bileşenli (epoksi, poliüretan) boyalarda kova hacmi olarak <em>karışım sonrası</em> toplam hacmi (A + B) girin.</li>
+      <li>Kumlanmış yüzeyler pürüzlü olduğu için daha fazla boya tutar; astarda fire oranını biraz yüksek tutmak iyi olur.</li>
+      <li>Alanı bilmiyorsanız profil tablolarındaki “boyanacak yüzey (m²/m)” değerlerini metrajla çarparak bulabilirsiniz. Sac için yaklaşık: <code>m²/ton ≈ 255 ÷ kalınlık (mm)</code> (iki yüz).</li>
+      <li>Tablodaki fire oranları sektörde kullanılan başlangıç değerleridir. Bitmiş bir işte <code>Gerçek fire = 1 − (Teorik sarfiyat ÷ Harcanan litre)</code> hesaplayıp tabloyu kendi ekibinize göre ayarlamanız en doğrusudur. Rüzgârlı sahada fireyi artırın.</li>
+      <li>Ara kat varsa, onu da “Son Kat” bölümüne ayrı bir hesap olarak girebilir ya da kat sayısını artırabilirsiniz (aynı ürünse).</li>
+    </ul>
+  </details>
+</main>
+
+<script>
+(function () {
+  const $ = id => document.getElementById(id);
+  const fields = ["area","ton","pCoats","pDft","pVs","pLoss","pBucket","pThin",
+                  "tCoats","tDft","tVs","tLoss","tBucket","tThin","clean","thinBucket","tol"];
+  const defaults = {};
+  fields.forEach(f => defaults[f] = $(f).value);
+  const STORE = "celikBoyaHesap.v1";
+
+  // Malzeme yapısı sınıfları (m²/ton üst sınırı) ve yönteme göre fire (%)
+  const CLASSES = [
+    { name: "Kalın / geniş yüzey", ex: "kalın sac, ağır kolon-kiriş, tank", max: 15, loss: { brush: 10, airless: 20, air: 35 } },
+    { name: "Orta", ex: "HEA/IPE, normal çelik yapı", max: 30, loss: { brush: 12, airless: 30, air: 45 } },
+    { name: "İnce / karışık", ex: "kutu profil, köşebent, aşık", max: 50, loss: { brush: 15, airless: 40, air: 55 } },
+    { name: "Çok ince / kafes", ex: "kafes kiriş, ince boru, ızgara", max: Infinity, loss: { brush: 20, airless: 50, air: 60 } },
+  ];
+  const METHODS = ["brush", "airless", "air"];
+  const range = (i) => i === 0 ? `< ${CLASSES[0].max}` : CLASSES[i].max === Infinity ? `≥ ${CLASSES[i - 1].max}` : `${CLASSES[i - 1].max}–${CLASSES[i].max}`;
+
+  const num = v => {
+    const s = String(v).trim().replace(/\s/g, "").replace(",", ".");
+    if (s === "") return NaN;
+    return Number(s);
+  };
+  const fmt = (n, d = 1) => Number.isFinite(n)
+    ? n.toLocaleString("tr-TR", { minimumFractionDigits: d, maximumFractionDigits: d }) : "–";
+
+  function read(id, { min = 0, allowZero = true, max = Infinity } = {}) {
+    const el = $(id), v = num(el.value);
+    const ok = Number.isFinite(v) && v >= min && v <= max && (allowZero || v > 0);
+    el.classList.toggle("err", !ok);
+    return ok ? v : NaN;
+  }
+
+  let tol = 0;
+  // Tam kova sayısı; son kovadaki aşım toleransın altındaysa üste yuvarlamaz.
+  function buckets(need, size) {
+    if (!(need > 0)) return 0;
+    const full = Math.floor(need / size + 1e-9);
+    const over = need - full * size;
+    return full === 0 || over > tol / 100 * size + 1e-9 ? full + 1 : full;
+  }
+  const rest = x => x < -0.05 ? `<span class="short">${fmt(-x)} L eksik</span>` : `${fmt(Math.max(x, 0))} L`;
+
+  function coat(prefix, area) {
+    const coats = read(prefix + "Coats", { allowZero: true });
+    const dft = read(prefix + "Dft", { allowZero: false });
+    const vs = read(prefix + "Vs", { allowZero: false, max: 100 });
+    const loss = read(prefix + "Loss", { max: 95 });
+    const bucket = read(prefix + "Bucket", { allowZero: false });
+    const thin = read(prefix + "Thin", { max: 100 });
+    const spread = vs * 10 / dft;
+    const theo = area * coats / spread;
+    const need = theo / (1 - loss / 100);
+    const n = buckets(need, bucket);
+    return { coats, dft, vs, loss, bucket, thin, spread, theo, need, n, buy: n * bucket };
+  }
+
+  function calc() {
+    const area = read("area", { allowZero: false });
+    const ton = read("ton", { allowZero: false });
+    const ratio = area / ton;
+    const method = $("method").value;
+    const ci = Number.isFinite(ratio) ? CLASSES.findIndex(c => ratio < c.max) : -1;
+    const cls = CLASSES[ci];
+    const autoLoss = cls ? cls.loss[method] : NaN;
+    if ($("auto").checked && cls) { $("pLoss").value = autoLoss; $("tLoss").value = autoLoss; }
+
+    $("ratioOut").textContent = Number.isFinite(ratio) ? `${fmt(ratio, 1)} m²/ton` : "–";
+    $("classOut").textContent = cls ? `Malzeme yapısı: ${cls.name}` : "Alan ve tonajı girin";
+    const odd = Number.isFinite(ratio) && (ratio < 5 || ratio > 150) ? " Bu oran olağan dışı; alanı ve tonajı kontrol edin." : "";
+    $("lossOut").textContent = cls
+      ? ($("auto").checked ? `Önerilen fire: %${autoLoss} (astar ve son kata uygulandı).` : `Önerilen fire: %${autoLoss}. Otomatik seçim kapalı; elle girdiğiniz oranlar kullanılıyor.`) + odd
+      : "";
+    $("lossTable").innerHTML = CLASSES.map((c, i) => `<tr class="${i === ci ? "on" : ""}"><td>${c.name}<br><small>${c.ex}</small></td><td>${range(i)}</td>`
+      + METHODS.map(m => `<td class="${i === ci && m === method ? "on" : ""}">%${c.loss[m]}</td>`).join("") + "</tr>").join("");
+
+    tol = read("tol", { max: 50 });
+    const p = coat("p", area), t = coat("t", area);
+    $("pNote").textContent = Number.isFinite(p.spread)
+      ? `Teorik yayılma: ${fmt(p.spread, 2)} m²/L · Toplam kuru film: ${fmt(p.coats * p.dft, 0)} µm` : "";
+    $("tNote").textContent = Number.isFinite(t.spread)
+      ? `Teorik yayılma: ${fmt(t.spread, 2)} m²/L · Toplam kuru film: ${fmt(t.coats * t.dft, 0)} µm` : "";
+
+    const clean = read("clean", { max: 100 });
+    const tb = read("thinBucket", { allowZero: false });
+    const thinMix = p.need * p.thin / 100 + t.need * t.thin / 100;
+    const thinClean = (p.need + t.need) * clean / 100;
+    const thinNeed = thinMix + thinClean;
+    const tn = buckets(thinNeed, tb);
+
+    const valid = [area, ton, tol, p.need, t.need, thinNeed, tn, p.n, t.n].every(Number.isFinite);
+    $("warn").textContent = valid ? "" : "Kırmızı işaretli alanlarda geçersiz değer var. Sayıları kontrol edin (ondalık için virgül veya nokta kullanabilirsiniz).";
+
+    const setCard = (lId, bId, need, n, size, label) => {
+      $(lId).innerHTML = Number.isFinite(need) ? `${fmt(need, 1)} <span>L</span>` : "–";
+      const gap = need - n * size;
+      $(bId).textContent = Number.isFinite(n) ? `${n} adet × ${fmt(size, 1)} L ${label} = ${fmt(n * size, 1)} L`
+        + (gap > 0.05 ? ` (${fmt(gap, 1)} L eksik, tolerans içinde)` : "") : "";
+    };
+    setCard("rpL", "rpB", p.need, p.n, p.bucket, "kova");
+    setCard("rtL", "rtB", t.need, t.n, t.bucket, "kova");
+    setCard("rnL", "rnB", thinNeed, tn, tb, "ambalaj");
+
+    $("resHint").textContent = Number.isFinite(area)
+      ? `${fmt(area, 1)} m², ${fmt(ton, 2)} ton (${fmt(ratio, 1)} m²/ton). Fire: astar %${fmt(p.loss, 0)}, son kat %${fmt(t.loss, 0)}. Kova sayısı yuvarlama toleransına göre hesaplanmıştır.` : "";
+
+    const row = (name, need, size, n) => `<tr><td>${name}</td><td>${fmt(need)} L</td>
+      <td>${fmt(size)} L</td><td>${Number.isFinite(n) ? n : "–"}</td><td>${fmt(n * size)} L</td><td>${rest(n * size - need)}</td></tr>`;
+    $("tbody").innerHTML =
+      row("Astar", p.need, p.bucket, p.n) +
+      row("Son kat", t.need, t.bucket, t.n) +
+      `<tr><td>Tiner <small>(inceltme ${fmt(thinMix)} L + temizlik ${fmt(thinClean)} L)</small></td><td>${fmt(thinNeed)} L</td>
+       <td>${fmt(tb)} L</td><td>${Number.isFinite(tn) ? tn : "–"}</td><td>${fmt(tn * tb)} L</td><td>${rest(tn * tb - thinNeed)}</td></tr>`;
+
+    save();
+  }
+
+  function save() {
+    try {
+      const data = { v: 3, method: $("method").value, auto: $("auto").checked };
+      fields.forEach(f => data[f] = $(f).value);
+      localStorage.setItem(STORE, JSON.stringify(data));
+    } catch (e) {}
+  }
+  function load() {
+    try {
+      const data = JSON.parse(localStorage.getItem(STORE) || "null");
+      if (!data) return;
+      // Eski kayıtlarda tolerans varsayılanı %5 idi; yeni varsayılan %20.
+      if (!data.v && data.tol === "5") data.tol = "20";
+      // Eski sürümde yöntem fire yüzdesiyle saklanıyordu; boş değer = elle fire.
+      if (!data.v || data.v < 3) {
+        data.auto = data.method !== "";
+        data.method = { "15": "brush", "45": "air" }[data.method] || "airless";
+      }
+      fields.forEach(f => { if (data[f] != null) $(f).value = data[f]; });
+      if (METHODS.includes(data.method)) $("method").value = data.method;
+      if (typeof data.auto === "boolean") $("auto").checked = data.auto;
+    } catch (e) {}
+  }
+
+  $("method").onchange = calc;
+  $("auto").onchange = calc;
+  ["pLoss", "tLoss"].forEach(id => $(id).addEventListener("input", () => { $("auto").checked = false; }));
+  fields.forEach(f => $(f).addEventListener("input", calc));
+  $("reset").onclick = () => {
+    fields.forEach(f => $(f).value = defaults[f]);
+    $("method").value = "airless"; $("auto").checked = true;
+    calc();
+  };
+
+  $("copy").onclick = async () => {
+    const btn = $("copy"), rows = [...document.querySelectorAll("#tbody tr")].map(tr =>
+      [...tr.cells].map(c => c.innerText.trim()).join(" | "));
+    const text = "Çelik boya hesabı — " + $("resHint").textContent + "\nMalzeme | Gerekli | Ambalaj | Adet | Alınacak | Artan\n" + rows.join("\n");
+    try { await navigator.clipboard.writeText(text); btn.textContent = "Kopyalandı ✓"; }
+    catch (e) { btn.textContent = "Kopyalanamadı"; }
+    setTimeout(() => btn.textContent = "Sonucu kopyala", 1800);
+  };
+
+  load();
+  calc();
+})();
+</script>
+</body>
+</html>
