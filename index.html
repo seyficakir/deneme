@@ -129,7 +129,7 @@
         <div><label for="pDft">Kuru film <small>(µm/kat)</small></label><input id="pDft" inputmode="decimal" value="60"></div>
       </div>
       <div class="row">
-        <div><label for="pVs">Katı madde hacmi <small>(%)</small></label><input id="pVs" inputmode="decimal" value="55"></div>
+        <div><label for="pVs">Katı madde hacmi <small>(%)</small></label><input id="pVs" inputmode="decimal" value="60"></div>
         <div><label for="pLoss">Fire / kayıp <small>(%)</small></label><input id="pLoss" inputmode="decimal" value="30"></div>
       </div>
       <div class="row">
@@ -144,14 +144,14 @@
       <p class="hint">Değerleri boyanın teknik bilgi föyünden (TDS) alın.</p>
       <div class="row">
         <div><label for="tCoats">Kat sayısı</label><input id="tCoats" inputmode="numeric" value="1"></div>
-        <div><label for="tDft">Kuru film <small>(µm/kat)</small></label><input id="tDft" inputmode="decimal" value="50"></div>
+        <div><label for="tDft">Kuru film <small>(µm/kat)</small></label><input id="tDft" inputmode="decimal" value="60"></div>
       </div>
       <div class="row">
-        <div><label for="tVs">Katı madde hacmi <small>(%)</small></label><input id="tVs" inputmode="decimal" value="50"></div>
+        <div><label for="tVs">Katı madde hacmi <small>(%)</small></label><input id="tVs" inputmode="decimal" value="55"></div>
         <div><label for="tLoss">Fire / kayıp <small>(%)</small></label><input id="tLoss" inputmode="decimal" value="30"></div>
       </div>
       <div class="row">
-        <div><label for="tBucket">Kova hacmi <small>(L)</small></label><input id="tBucket" inputmode="decimal" value="15"></div>
+        <div><label for="tBucket">Kova hacmi <small>(L)</small></label><input id="tBucket" inputmode="decimal" value="20"></div>
         <div><label for="tThin">Tiner oranı <small>(% hacim)</small></label><input id="tThin" inputmode="decimal" value="10"></div>
       </div>
       <div class="calc-note" id="tNote"></div>
@@ -162,7 +162,7 @@
       <label for="clean">Temizlik payı <small>(toplam boyanın %’si kadar tiner)</small></label>
       <input id="clean" inputmode="decimal" value="5">
       <label for="thinBucket">Tiner ambalajı <small>(L)</small></label>
-      <input id="thinBucket" inputmode="decimal" value="15">
+      <input id="thinBucket" inputmode="decimal" value="16,5">
       <label for="tol">Üste yuvarlama toleransı <small>(kova hacminin %’si)</small></label>
       <input id="tol" inputmode="decimal" value="20">
       <p class="hint" style="margin:6px 0 0">Son kovadaki aşım bu oranın altında kalırsa fazladan kova eklenmez. Örneğin 20 L kovada %20 → 4 L’ye kadar aşımda kova eklenmez. Her zaman yukarı yuvarlamak için 0 yazın.</p>
@@ -254,11 +254,13 @@
   let tol = 0;
   // Tam kova sayısı; son kovadaki aşım toleransın altındaysa üste yuvarlamaz.
   function buckets(need, size) {
+    if (!Number.isFinite(need) || !Number.isFinite(size)) return NaN;
     if (!(need > 0)) return 0;
     const full = Math.floor(need / size + 1e-9);
     const over = need - full * size;
     return full === 0 || over > tol / 100 * size + 1e-9 ? full + 1 : full;
   }
+  const pct = v => Number.isFinite(v) ? `%${fmt(v, 0)}` : "geçersiz";
   const rest = x => x < -0.05 ? `<span class="short">${fmt(-x)} L eksik</span>` : `${fmt(Math.max(x, 0))} L`;
 
   function coat(prefix, area) {
@@ -314,7 +316,7 @@
     const setCard = (lId, bId, need, n, size, label) => {
       $(lId).innerHTML = Number.isFinite(need) ? `${fmt(need, 1)} <span>L</span>` : "–";
       const gap = need - n * size;
-      $(bId).textContent = Number.isFinite(n) ? `${n} adet × ${fmt(size, 1)} L ${label} = ${fmt(n * size, 1)} L`
+      $(bId).textContent = Number.isFinite(n) && Number.isFinite(need) ? `${n} adet × ${fmt(size, 1)} L ${label} = ${fmt(n * size, 1)} L`
         + (gap > 0.05 ? ` (${fmt(gap, 1)} L eksik, tolerans içinde)` : "") : "";
     };
     setCard("rpL", "rpB", p.need, p.n, p.bucket, "kova");
@@ -322,22 +324,22 @@
     setCard("rnL", "rnB", thinNeed, tn, tb, "ambalaj");
 
     $("resHint").textContent = Number.isFinite(area)
-      ? `${fmt(area, 1)} m², ${fmt(ton, 2)} ton (${fmt(ratio, 1)} m²/ton). Fire: astar %${fmt(p.loss, 0)}, son kat %${fmt(t.loss, 0)}. Kova sayısı yuvarlama toleransına göre hesaplanmıştır.` : "";
+      ? `${fmt(area, 1)} m², ${fmt(ton, 2)} ton (${fmt(ratio, 1)} m²/ton). Fire: astar ${pct(p.loss)}, son kat ${pct(t.loss)}. Kova sayısı yuvarlama toleransına göre hesaplanmıştır.` : "";
 
     const row = (name, need, size, n) => `<tr><td>${name}</td><td>${fmt(need)} L</td>
-      <td>${fmt(size)} L</td><td>${Number.isFinite(n) ? n : "–"}</td><td>${fmt(n * size)} L</td><td>${rest(n * size - need)}</td></tr>`;
+      <td>${fmt(size)} L</td><td>${Number.isFinite(n) ? n : "–"}</td><td>${fmt(n * size)} L</td><td>${Number.isFinite(need) ? rest(n * size - need) : "–"}</td></tr>`;
     $("tbody").innerHTML =
       row("Astar", p.need, p.bucket, p.n) +
       row("Son kat", t.need, t.bucket, t.n) +
       `<tr><td>Tiner <small>(inceltme ${fmt(thinMix)} L + temizlik ${fmt(thinClean)} L)</small></td><td>${fmt(thinNeed)} L</td>
-       <td>${fmt(tb)} L</td><td>${Number.isFinite(tn) ? tn : "–"}</td><td>${fmt(tn * tb)} L</td><td>${rest(tn * tb - thinNeed)}</td></tr>`;
+       <td>${fmt(tb)} L</td><td>${Number.isFinite(tn) ? tn : "–"}</td><td>${fmt(tn * tb)} L</td><td>${Number.isFinite(thinNeed) ? rest(tn * tb - thinNeed) : "–"}</td></tr>`;
 
     save();
   }
 
   function save() {
     try {
-      const data = { v: 3, method: $("method").value, auto: $("auto").checked };
+      const data = { v: 4, method: $("method").value, auto: $("auto").checked };
       fields.forEach(f => data[f] = $(f).value);
       localStorage.setItem(STORE, JSON.stringify(data));
     } catch (e) {}
@@ -352,6 +354,12 @@
       if (!data.v || data.v < 3) {
         data.auto = data.method !== "";
         data.method = { "15": "brush", "45": "air" }[data.method] || "airless";
+      }
+      // v4: varsayılanlar firmanın boya spesifikasyonuna göre değişti. Eski kayıtta
+      // alan hâlâ eski varsayılanında duruyorsa yeni varsayılanı kullan; elle değiştirilmişse dokunma.
+      if (!data.v || data.v < 4) {
+        const OLD = { pVs: "55", tDft: "50", tVs: "50", tBucket: "15", thinBucket: "15" };
+        Object.keys(OLD).forEach(f => { if (data[f] === OLD[f]) delete data[f]; });
       }
       fields.forEach(f => { if (data[f] != null) $(f).value = data[f]; });
       if (METHODS.includes(data.method)) $("method").value = data.method;
